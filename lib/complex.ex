@@ -949,6 +949,36 @@ defmodule Complex do
   end
 
   @doc """
+  Returns $e^z - 1$.
+
+  For real floats with magnitude at most 0.5, the result uses the identity
+  $e^x - 1 = \\sinh(x)(1 + \\tanh(x/2))$. Both factors stay close to one or to $x$,
+  so the result keeps full precision and the sign of zero for small $x$,
+  where computing $e^x - 1$ directly cancels to zero.
+
+  ### See also
+
+  `exp/1`
+
+  ### Examples
+
+      iex> Complex.expm1(1.0e-12)
+      1.0000000000005e-12
+
+      iex> Complex.expm1(0)
+      0.0
+
+  """
+  @spec expm1(t | number | non_finite_number) :: t | number | non_finite_number
+  def expm1(z)
+
+  def expm1(x) when is_float(x) and x >= -0.5 and x <= 0.5 do
+    :math.sinh(x) * (1.0 + :math.tanh(x / 2.0))
+  end
+
+  def expm1(z), do: z |> exp() |> subtract(1)
+
+  @doc """
   Returns a new complex that is the complex natural log of the provided
   complex number, $log(z) = log_e(z)$.
 
@@ -974,6 +1004,46 @@ defmodule Complex do
   def log(z = %Complex{}) do
     new(log(abs(z)), atan2(z.im, z.re))
   end
+
+  @doc """
+  Returns $\\log(z + 1)$.
+
+  For real floats greater than -1, the result returns $x$ when $1 + x$ rounds
+  to one, and otherwise corrects $\\log(1 + x)$ for the rounding error in the
+  sum. This keeps the result accurate for small $x$, where computing
+  $\\log(1 + x)$ directly returns zero or loses most digits.
+
+  Real $-\\infty$ returns `:nan`, like other real inputs below -1.
+
+  ### See also
+
+  `log/1`
+
+  ### Examples
+
+      iex> Complex.log1p(1.0e-12)
+      9.999999999995e-13
+
+      iex> Complex.log1p(-2.0)
+      :nan
+
+  """
+  @spec log1p(t | number | non_finite_number) :: t | number | non_finite_number
+  def log1p(z)
+
+  def log1p(x) when is_float(x) and x > -1.0 do
+    sum = 1.0 + x
+
+    if sum == 1.0 do
+      x
+    else
+      :math.log(sum) - (sum - 1.0 - x) / sum
+    end
+  end
+
+  def log1p(:neg_infinity), do: :nan
+
+  def log1p(z), do: z |> add(1) |> log()
 
   @doc """
   Returns a new complex that is the complex log base 10 of the provided

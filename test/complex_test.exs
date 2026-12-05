@@ -588,6 +588,72 @@ defmodule ComplexTest do
     assert Complex.exp(Complex.new(:nan, 1)) == Complex.new(:nan, :nan)
   end
 
+  describe "expm1" do
+    test "preserves tiny real inputs, including the sign of zero" do
+      tiny = :math.pow(2, -54)
+
+      for x <- [tiny, -tiny, 0.0, -0.0] do
+        assert <<Complex.expm1(x)::float-64>> == <<x::float-64>>
+      end
+    end
+
+    test "retains precision when exp rounds near one" do
+      assert_in_delta Complex.expm1(1.0e-12), 1.0000000000005e-12, 1.0e-27
+      assert_in_delta Complex.expm1(-1.0e-12), -9.999999999995e-13, 1.0e-27
+    end
+
+    test "matches exp(x) - 1 away from zero" do
+      for x <- [0.5, 0.75, 3, -0.75, -3, 1.0e-3 + 0.5] do
+        assert_close Complex.expm1(x), :math.exp(x) - 1
+      end
+
+      assert_close Complex.expm1(Complex.new(1.0, 2.0)),
+                   Complex.subtract(Complex.exp(Complex.new(1.0, 2.0)), 1)
+    end
+
+    test "non-finite inputs" do
+      assert Complex.expm1(:infinity) == :infinity
+      assert Complex.expm1(:neg_infinity) == -1
+      assert Complex.expm1(:nan) == :nan
+      assert Complex.expm1(1000) == :infinity
+    end
+  end
+
+  describe "log1p" do
+    test "preserves tiny real inputs, including the sign of zero" do
+      tiny = :math.pow(2, -54)
+
+      for x <- [tiny, -tiny, 0.0, -0.0] do
+        assert <<Complex.log1p(x)::float-64>> == <<x::float-64>>
+      end
+    end
+
+    test "retains precision when one plus the input rounds" do
+      assert_in_delta Complex.log1p(1.0e-12), 9.999999999995e-13, 1.0e-27
+      assert_in_delta Complex.log1p(-1.0e-12), -1.0000000000005e-12, 1.0e-27
+    end
+
+    test "matches log(1 + x) away from zero" do
+      for x <- [0.5, 3.0, 3, -0.5] do
+        assert_close Complex.log1p(x), :math.log(1 + x)
+      end
+
+      assert_close Complex.log1p(Complex.new(1.0, 2.0)),
+                   Complex.log(Complex.add(Complex.new(1.0, 2.0), 1))
+    end
+
+    test "real inputs at and below minus one" do
+      assert Complex.log1p(-1.0) == :neg_infinity
+      assert Complex.log1p(-2.0) == :nan
+      assert Complex.log1p(:neg_infinity) == :nan
+    end
+
+    test "non-finite inputs" do
+      assert Complex.log1p(:infinity) == :infinity
+      assert Complex.log1p(:nan) == :nan
+    end
+  end
+
   test "Trig functions" do
     a = Complex.new(1.0, 2.0)
     assert_close Complex.sin(a), %Complex{re: 3.165778513216168, im: 1.9596010414216063}
