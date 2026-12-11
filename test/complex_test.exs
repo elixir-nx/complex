@@ -589,6 +589,20 @@ defmodule ComplexTest do
   end
 
   describe "expm1" do
+    test "retains small complex components" do
+      result = Complex.expm1(Complex.new(1.0e-20, 1.0e-20))
+      assert_in_delta result.re, 1.0e-20, 1.0e-35
+      assert_in_delta result.im, 1.0e-20, 1.0e-35
+
+      result = Complex.expm1(Complex.new(0.0, 1.0e-10))
+      assert_in_delta result.re, -5.0e-21, 1.0e-35
+      assert_in_delta result.im, 1.0e-10, 1.0e-25
+
+      result = Complex.expm1(Complex.new(-0.25, 0.25))
+      assert_in_delta result.re, -0.24541024724413858, 1.0e-15
+      assert_in_delta result.im, 0.1926783972023884, 1.0e-15
+    end
+
     test "preserves tiny real inputs, including the sign of zero" do
       tiny = :math.pow(2, -54)
 
@@ -620,6 +634,20 @@ defmodule ComplexTest do
   end
 
   describe "log1p" do
+    test "retains small complex components" do
+      result = Complex.log1p(Complex.new(1.0e-20, 1.0e-20))
+      assert_in_delta result.re, 1.0e-20, 1.0e-35
+      assert_in_delta result.im, 1.0e-20, 1.0e-35
+
+      result = Complex.log1p(Complex.new(0.0, 1.0e-10))
+      assert_in_delta result.re, 5.0e-21, 1.0e-35
+      assert_in_delta result.im, 1.0e-10, 1.0e-25
+
+      result = Complex.log1p(Complex.new(-0.25, 0.25))
+      assert_in_delta result.re, -0.23500181462286778, 1.0e-15
+      assert_in_delta result.im, 0.3217505543966422, 1.0e-15
+    end
+
     test "preserves tiny real inputs, including the sign of zero" do
       tiny = :math.pow(2, -54)
 

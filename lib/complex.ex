@@ -956,6 +956,9 @@ defmodule Complex do
   so the result keeps full precision and the sign of zero for small $x$,
   where computing $e^x - 1$ directly cancels to zero.
 
+  For small complex inputs, the real and imaginary parts are calculated
+  separately to preserve small differences from one.
+
   ### See also
 
   `exp/1`
@@ -974,6 +977,14 @@ defmodule Complex do
 
   def expm1(x) when is_float(x) and x >= -0.5 and x <= 0.5 do
     :math.sinh(x) * (1.0 + :math.tanh(x / 2.0))
+  end
+
+  def expm1(%Complex{re: re, im: im})
+      when is_number(re) and is_number(im) and re >= -0.25 and re <= 0.25 and
+             im >= -0.25 and im <= 0.25 do
+    half_sine = :math.sin(im / 2)
+    real = expm1(re * 1.0) * :math.cos(im) - 2 * half_sine * half_sine
+    new(real, :math.exp(re) * :math.sin(im))
   end
 
   def expm1(z), do: z |> exp() |> subtract(1)
@@ -1013,6 +1024,9 @@ defmodule Complex do
   sum. This keeps the result accurate for small $x$, where computing
   $\\log(1 + x)$ directly returns zero or loses most digits.
 
+  For small complex inputs, the real and imaginary parts are calculated
+  separately to preserve small differences from one.
+
   Real $-\\infty$ returns `:nan`, like other real inputs below -1.
 
   ### See also
@@ -1039,6 +1053,13 @@ defmodule Complex do
     else
       :math.log(sum) - (sum - 1.0 - x) / sum
     end
+  end
+
+  def log1p(%Complex{re: re, im: im})
+      when is_number(re) and is_number(im) and re >= -0.25 and re <= 0.25 and
+             im >= -0.25 and im <= 0.25 do
+    real = 0.5 * log1p(2 * re + re * re + im * im)
+    new(real, :math.atan2(im, 1 + re))
   end
 
   def log1p(:neg_infinity), do: :nan
