@@ -1331,6 +1331,74 @@ defmodule Complex do
     new(negate(z.re), negate(z.im))
   end
 
+  @doc """
+  Returns the sign of the provided complex or real number.
+
+  For a non-zero complex number $z$, returns the unit complex number with the
+  same phase:
+
+  $$\\operatorname{sign}(z) = \\frac{z}{|z|}$$
+
+  For $0 + 0i$, returns $0 + 0i$ (preserving the sign of zero components). For
+  a real number $x$, returns `-1` (or `-1.0`) when $x < 0$, `1` (or `1.0`) when
+  $x > 0$, and `x` when $x = 0$.
+
+  ### See also
+
+  `abs/1`, `phase/1`
+
+  ### Examples
+
+      iex> Complex.sign(Complex.new(3, 4))
+      %Complex{re: 0.6, im: 0.8}
+
+      iex> Complex.sign(Complex.new(0, 0))
+      %Complex{re: 0.0, im: 0.0}
+
+      iex> Complex.sign(-5)
+      -1
+
+      iex> Complex.sign(3.5)
+      1.0
+
+      iex> Complex.sign(0)
+      0
+
+  """
+  @spec sign(t | number | non_finite_number) :: t | number | non_finite_number
+  def sign(z)
+
+  def sign(:nan), do: :nan
+  def sign(:infinity), do: 1
+  def sign(:neg_infinity), do: -1
+
+  def sign(n) when is_integer(n) and n < 0, do: -1
+  def sign(n) when is_integer(n) and n > 0, do: 1
+  def sign(n) when is_float(n) and n < 0.0, do: -1.0
+  def sign(n) when is_float(n) and n > 0.0, do: 1.0
+  def sign(n) when is_number(n), do: n
+
+  def sign(%Complex{re: re, im: im}) when re == :nan or im == :nan do
+    new(:nan, :nan)
+  end
+
+  def sign(%Complex{re: re, im: im}) when re == 0 and im == 0 do
+    new(re, im)
+  end
+
+  def sign(%Complex{re: re, im: im}) when is_number(re) and is_number(im) do
+    scale = max(Kernel.abs(re), Kernel.abs(im))
+    sr = re / scale
+    si = im / scale
+    mag = :math.sqrt(sr * sr + si * si)
+    new(sr / mag, si / mag)
+  end
+
+  def sign(%Complex{re: re, im: im} = z) do
+    mag = abs(z)
+    new(divide(re, mag), divide(im, mag))
+  end
+
   # TO-DO: support non_finite_numbers in inverse trig functions
 
   @doc """
