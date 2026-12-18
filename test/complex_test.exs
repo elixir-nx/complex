@@ -1360,4 +1360,67 @@ defmodule ComplexTest do
       assert_close Complex.cosh(1.0), :math.cosh(1.0)
     end
   end
+
+  describe "sign/1" do
+    test "real integers and floats" do
+      assert Complex.sign(-5) === -1
+      assert Complex.sign(0) === 0
+      assert Complex.sign(5) === 1
+
+      assert Complex.sign(-3.5) === -1.0
+      assert Complex.sign(3.5) === 1.0
+      assert <<Complex.sign(0.0)::float-64>> == <<0.0::float-64>>
+      assert <<Complex.sign(-0.0)::float-64>> == <<-0.0::float-64>>
+    end
+
+    test "non-finite real numbers" do
+      assert Complex.sign(:nan) == :nan
+      assert Complex.sign(:infinity) == 1
+      assert Complex.sign(:neg_infinity) == -1
+    end
+
+    test "finite complex numbers" do
+      assert Complex.sign(Complex.new(0, 0)) == %Complex{re: 0.0, im: 0.0}
+      assert Complex.sign(%Complex{re: 0, im: 0}) == %Complex{re: 0.0, im: 0.0}
+      neg_zero = Complex.sign(Complex.new(-0.0, -0.0))
+      assert <<neg_zero.re::float-64>> == <<-0.0::float-64>>
+      assert <<neg_zero.im::float-64>> == <<-0.0::float-64>>
+
+      assert_close Complex.sign(Complex.new(3, 0)), Complex.new(1, 0)
+      assert_close Complex.sign(Complex.new(-3, 0)), Complex.new(-1, 0)
+      assert_close Complex.sign(Complex.new(0, 2)), Complex.new(0, 1)
+      assert_close Complex.sign(Complex.new(0, -2)), Complex.new(0, -1)
+      assert_close Complex.sign(Complex.new(3, 4)), Complex.new(0.6, 0.8)
+      assert_close Complex.sign(Complex.new(-3, 4)), Complex.new(-0.6, 0.8)
+      assert_close Complex.sign(Complex.new(-3, -4)), Complex.new(-0.6, -0.8)
+    end
+
+    test "overflow and underflow safety for extreme complex magnitudes" do
+      inv_sqrt2 = 1.0 / :math.sqrt(2.0)
+
+      assert_close Complex.sign(Complex.new(1.0e308, 1.0e308)),
+                   Complex.new(inv_sqrt2, inv_sqrt2)
+
+      assert_close Complex.sign(Complex.new(-1.0e308, 1.0e308)),
+                   Complex.new(-inv_sqrt2, inv_sqrt2)
+
+      assert_close Complex.sign(Complex.new(1.0e-308, 1.0e-308)),
+                   Complex.new(inv_sqrt2, inv_sqrt2)
+
+      assert_close Complex.sign(Complex.new(1.0e-320, 1.0e-320)),
+                   Complex.new(inv_sqrt2, inv_sqrt2)
+    end
+
+    test "non-finite complex numbers" do
+      assert Complex.sign(Complex.new(:nan, 1.0)) == %Complex{re: :nan, im: :nan}
+      assert Complex.sign(Complex.new(1.0, :nan)) == %Complex{re: :nan, im: :nan}
+      assert Complex.sign(Complex.new(:nan, :nan)) == %Complex{re: :nan, im: :nan}
+      assert Complex.sign(Complex.new(:nan, :infinity)) == %Complex{re: :nan, im: :nan}
+
+      assert Complex.sign(Complex.new(:infinity, 1.0)) == %Complex{re: :nan, im: 0.0}
+      assert Complex.sign(Complex.new(1.0, :neg_infinity)) == %Complex{re: 0.0, im: :nan}
+      assert Complex.sign(Complex.new(:infinity, :infinity)) == %Complex{re: :nan, im: :nan}
+      assert Complex.sign(Complex.new(:neg_infinity, :infinity)) == %Complex{re: :nan, im: :nan}
+    end
+  end
 end
