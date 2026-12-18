@@ -842,6 +842,53 @@ defmodule ComplexTest do
     assert Complex.erf_inv(:nan) == :nan
     assert Complex.erf_inv(1) == :infinity
     assert Complex.erf_inv(-1) == :neg_infinity
+    assert Complex.erf_inv(2.0) == :nan
+    assert Complex.erf_inv(:infinity) == :nan
+    assert Complex.erf_inv(:neg_infinity) == :nan
+  end
+
+  test "erf_inv f64 accuracy: matches mpmath/EXLA reference values within 2 ULPs" do
+    # Reference values computed with mpmath (30 digits) and rounded to nearest f64.
+    # EXLA (via StableHLO erfInv64) agrees to within 2 ULPs on these.
+    pairs = [
+      {0.1, 0.08885599049425769},
+      {0.5, 0.4769362762044699},
+      {0.9, 1.1630871536766743}
+    ]
+
+    for {input, reference} <- pairs do
+      actual = Complex.erf_inv(input)
+      ulp = abs(reference) * :math.pow(2, -52)
+
+      assert abs(actual - reference) <= 2 * ulp,
+             "erf_inv(#{input}): got #{actual}, reference #{reference} (diff #{abs(actual - reference)}, 2 ULPs = #{2 * ulp})"
+    end
+  end
+
+  test "erf_inv f64 accuracy: erf(erf_inv(y)) == y to within f64 machine epsilon" do
+    ys = for i <- 0..100, do: -0.99 + i * (1.98 / 100)
+
+    max_residual =
+      ys
+      |> Enum.map(fn y ->
+        inv = Complex.erf_inv(y)
+        back = :math.erf(inv)
+        abs(back - y)
+      end)
+      |> Enum.max()
+
+    assert max_residual < 1.0e-14,
+           "max |erf(erf_inv(y)) - y| = #{max_residual} (want < 1e-14)"
+  end
+
+  test "erf_inv is an odd function to within f64 ULP" do
+    ys = for i <- 1..50, do: i * 0.019
+
+    for y <- ys do
+      pos = Complex.erf_inv(y)
+      neg = Complex.erf_inv(-y)
+      assert_close(pos, -neg, eps: abs(pos) * 1.0e-14 + 1.0e-300)
+    end
   end
 
   test "complex casting - add/2" do

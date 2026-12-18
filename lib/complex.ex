@@ -2288,10 +2288,10 @@ defmodule Complex do
   ### Examples
 
       iex> Complex.erf_inv(0.5204998778130465)
-      0.5000000069276399
+      0.4999999999999999
 
       iex> Complex.erf_inv(Complex.new(-0.5204998778130465))
-      %Complex{im: 0.0, re: -0.5000000069276399}
+      %Complex{im: 0.0, re: -0.4999999999999999}
 
       iex> Complex.erf_inv(Complex.new(1, 1))
       ** (ArithmeticError) erf_inv not implemented for non-real numbers
@@ -2309,6 +2309,9 @@ defmodule Complex do
       z == 0 ->
         0
 
+      abs(z) > 1 ->
+        :nan
+
       :otherwise ->
         w = -:math.log((1 - z) * (1 + z))
         erf_inv_p(w) * z
@@ -2325,32 +2328,88 @@ defmodule Complex do
     Complex.new(erf_inv(re))
   end
 
-  defp erf_inv_p(w) when w < 5 do
-    w = w - 2.5
+  # Giles' double-precision erfinv polynomial, the same algorithm used by
+  # StableHLO's erfInv64. Erlang floats are always f64 at runtime, so this
+  # gives full double-precision accuracy for all real inputs. Three regions
+  # based on w = -log(1 - x^2):
+  #   w < 6.25  → 23-term polynomial, adjusted by w - 3.125
+  #   w < 16.0  → 19-term polynomial, adjusted by sqrt(w) - 3.25
+  #   otherwise → 17-term polynomial, adjusted by sqrt(w) - 5.0
+  #
+  # Reference: M. Giles (2010), "Approximating the erfinv function".
+  # Coefficients taken from stablehlo/transforms/ChloLegalizeToStablehlo.cpp.
+  defp erf_inv_p(w) when w < 6.25 do
+    t = w - 3.125
 
-    2.81022636e-08
-    |> muladd(w, 3.43273939e-07)
-    |> muladd(w, -3.5233877e-06)
-    |> muladd(w, -4.39150654e-06)
-    |> muladd(w, 0.00021858087)
-    |> muladd(w, -0.00125372503)
-    |> muladd(w, -0.00417768164)
-    |> muladd(w, 0.246640727)
-    |> muladd(w, 1.50140941)
+    -3.6444120640178196996e-21
+    |> muladd(t, -1.685059138182016589e-19)
+    |> muladd(t, 1.2858480715256400167e-18)
+    |> muladd(t, 1.115787767802518096e-17)
+    |> muladd(t, -1.333171662854620906e-16)
+    |> muladd(t, 2.0972767875968561637e-17)
+    |> muladd(t, 6.6376381343583238325e-15)
+    |> muladd(t, -4.0545662729752068639e-14)
+    |> muladd(t, -8.1519341976054721522e-14)
+    |> muladd(t, 2.6335093153082322977e-12)
+    |> muladd(t, -1.2975133253453532498e-11)
+    |> muladd(t, -5.4154120542946279317e-11)
+    |> muladd(t, 1.051212273321532285e-09)
+    |> muladd(t, -4.1126339803469836976e-09)
+    |> muladd(t, -2.9070369957882005086e-08)
+    |> muladd(t, 4.2347877827932403518e-07)
+    |> muladd(t, -1.3654692000834678645e-06)
+    |> muladd(t, -1.3882523362786468719e-05)
+    |> muladd(t, 0.0001867342080340571352)
+    |> muladd(t, -0.00074070253416626697512)
+    |> muladd(t, -0.0060336708714301490533)
+    |> muladd(t, 0.24015818242558961693)
+    |> muladd(t, 1.6536545626831027356)
+  end
+
+  defp erf_inv_p(w) when w < 16.0 do
+    t = :math.sqrt(w) - 3.25
+
+    2.2137376921775787049e-09
+    |> muladd(t, 9.0756561938885390979e-08)
+    |> muladd(t, -2.7517406297064545428e-07)
+    |> muladd(t, 1.8239629214389227755e-08)
+    |> muladd(t, 1.5027403968909827627e-06)
+    |> muladd(t, -4.013867526981545969e-06)
+    |> muladd(t, 2.9234449089955446044e-06)
+    |> muladd(t, 1.2475304481671778723e-05)
+    |> muladd(t, -4.7318229009055733981e-05)
+    |> muladd(t, 6.8284851459573175448e-05)
+    |> muladd(t, 2.4031110387097893999e-05)
+    |> muladd(t, -0.0003550375203628474796)
+    |> muladd(t, 0.00095328937973738049703)
+    |> muladd(t, -0.0016882755560235047313)
+    |> muladd(t, 0.0024914420961078508066)
+    |> muladd(t, -0.0037512085075692412107)
+    |> muladd(t, 0.005370914553590063617)
+    |> muladd(t, 1.0052589676941592334)
+    |> muladd(t, 3.0838856104922207635)
   end
 
   defp erf_inv_p(w) do
-    w = :math.sqrt(w) - 3
+    t = :math.sqrt(w) - 5.0
 
-    -0.000200214257
-    |> muladd(w, 0.000100950558)
-    |> muladd(w, 0.00134934322)
-    |> muladd(w, -0.00367342844)
-    |> muladd(w, 0.00573950773)
-    |> muladd(w, -0.0076224613)
-    |> muladd(w, 0.00943887047)
-    |> muladd(w, 1.00167406)
-    |> muladd(w, 2.83297682)
+    -2.7109920616438573243e-11
+    |> muladd(t, -2.5556418169965252055e-10)
+    |> muladd(t, 1.5076572693500548083e-09)
+    |> muladd(t, -3.7894654401267369937e-09)
+    |> muladd(t, 7.6157012080783393804e-09)
+    |> muladd(t, -1.4960026627149240478e-08)
+    |> muladd(t, 2.9147953450901080826e-08)
+    |> muladd(t, -6.7711997758452339498e-08)
+    |> muladd(t, 2.2900482228026654717e-07)
+    |> muladd(t, -9.9298272942317002539e-07)
+    |> muladd(t, 4.5260625972231537039e-06)
+    |> muladd(t, -1.9681778105531670567e-05)
+    |> muladd(t, 7.5995277030017761139e-05)
+    |> muladd(t, -0.00021503011930044477347)
+    |> muladd(t, -0.00013871931833623122026)
+    |> muladd(t, 1.0103004648645343977)
+    |> muladd(t, 4.8499064014085844221)
   end
 
   defp muladd(acc, t, n) do
